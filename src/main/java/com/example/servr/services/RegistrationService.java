@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -23,7 +24,7 @@ public class RegistrationService {
     }
 
     public User prepare(User user, String role) {
-        if (user == null || isEmpty(user.getUsername()) || isEmpty(user.getPassword()))
+        if (user == null || !StringUtils.hasText(user.getUsername()) || !StringUtils.hasText(user.getPassword()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username and password are required");
 
         user.setUsername(user.getUsername().trim());
@@ -42,9 +43,5 @@ public class RegistrationService {
 
     public void changePassword(User user, String newPassword) {
         user.setPassword(passwordEncoder.encode(newPassword));
-    }
-
-    public boolean isEmpty(String value) {
-        return value == null || value.isBlank();
     }
 }

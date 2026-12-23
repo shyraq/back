@@ -28,9 +28,6 @@ public class AdminInitializer implements CommandLineRunner {
         if (userRepository.existsByUsername(adminUsername))
             return;
 
-        //todo liquibase, docker docker-compose postgres, pgadmin
-        //todo clean arcitechture
-
         User admin = new User(adminUsername, passwordEncoder.encode(adminPassword));
         admin.setRole("ROLE_ADMIN");
         userRepository.save(admin);

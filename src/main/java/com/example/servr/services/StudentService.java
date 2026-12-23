@@ -2,7 +2,6 @@ package com.example.servr.services;
 
 import com.example.servr.dto.RegistrationDTO;
 import com.example.servr.models.Student;
-import com.example.servr.models.Teacher;
 import com.example.servr.models.User;
 import com.example.servr.repositories.StudentRepository;
 import com.example.servr.repositories.TeacherRepository;
@@ -10,9 +9,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class StudentService {
@@ -27,28 +28,23 @@ public class StudentService {
     private RegistrationService registrationService;
 
     public List<Student> findAll(Authentication auth) {
-        if (hasRole(auth, "ROLE_ADMIN"))
-            return studentRepository.findAll();
-
-        if (hasRole(auth, "ROLE_TEACHER")) {
-            Teacher teacher = teacherRepository.findByUserUsername(auth.getName())
-                    .orElseThrow(this::forbidden);
-            if (teacher.getGroups().isEmpty())
-                return List.of();
-            //todo findByUserUsername-, use join
-            return studentRepository.findAllByGroupIn(teacher.getGroups());
-        }
-
-        Student me = studentRepository.findByUserUsername(auth.getName())
-                .orElseThrow(this::forbidden);
-        return studentRepository.findAllByGroup(me.getGroup());
+        return findByGroup(null, auth);
     }
 
     public List<Student> findByGroup(String group, Authentication auth) {
-        return findAll(auth).stream()
-                //todo filter to repo
-                .filter(s -> group.equals(s.getGroup()))
-                .toList();
+        if (hasRole(auth, "ROLE_ADMIN"))
+            return group == null ? studentRepository.findAll() : studentRepository.findAllByGroup(group);
+        if (hasRole(auth, "ROLE_TEACHER"))
+            return studentRepository.findForTeacher(auth.getName(), group);
+
+        String ownGroup = currentStudent(auth).getGroup();
+        if (group != null && !group.equals(ownGroup))
+            return List.of();
+        return studentRepository.findAllByGroup(ownGroup);
+    }
+
+    private Student currentStudent(Authentication auth) {
+        return studentRepository.findByUserUsername(auth.getName()).orElseThrow(this::forbidden);
     }
 
     public Student findById(Long id, Authentication auth) {
@@ -65,9 +61,7 @@ public class StudentService {
     }
 
     public Student register(RegistrationDTO dto) {
-
-        //todo StringUtils.isEmpty
-        if (registrationService.isEmpty(dto.getFio()) || registrationService.isEmpty(dto.getGroup()))
+        if (!StringUtils.hasText(dto.getFio()) || !StringUtils.hasText(dto.getGroup()))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fio and group are required");
 
         User user = registrationService.prepare(new User(dto.getUsername(), dto.getPassword()), "ROLE_STUDENT");
@@ -95,7 +89,7 @@ public class StudentService {
         if (hasRole(auth, "ROLE_ADMIN")) {
             student.setGroup(changingStudent.getGroup());
 
-            if (changingStudent.getUser() != null && !registrationService.isEmpty(changingStudent.getUser().getPassword()))
+            if (changingStudent.getUser() != null && StringUtils.hasText(changingStudent.getUser().getPassword()))
                 registrationService.changePassword(student.getUser(), changingStudent.getUser().getPassword());
         }
 
@@ -112,15 +106,16 @@ public class StudentService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "student with id: " + id + " was not found"));
     }
 
-    //todo ??
     private boolean canView(Authentication auth, Student student) {
-        return findAll(auth).stream().anyMatch(s -> s.getId().equals(student.getId()));
-    }
-
-    private boolean canEdit(Authentication auth, Student student) {
         if (hasRole(auth, "ROLE_ADMIN"))
             return true;
         if (hasRole(auth, "ROLE_TEACHER"))
+            return teacherRepository.existsByUserUsernameAndGroupsContaining(auth.getName(), student.getGroup());
+        return Objects.equals(currentStudent(auth).getGroup(), student.getGroup());
+    }
+
+    private boolean canEdit(Authentication auth, Student student) {
+        if (hasRole(auth, "ROLE_ADMIN") || hasRole(auth, "ROLE_TEACHER"))
             return canView(auth, student);
         return student.getUser().getUsername().equals(auth.getName());
     }

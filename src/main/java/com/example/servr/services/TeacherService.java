@@ -5,6 +5,7 @@ import com.example.servr.repositories.TeacherRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -42,7 +43,7 @@ public class TeacherService {
             teacher.getGroups().addAll(changingTeacher.getGroups());
         }
 
-        if (changingTeacher.getUser() != null && !registrationService.isEmpty(changingTeacher.getUser().getPassword()))
+        if (changingTeacher.getUser() != null && StringUtils.hasText(changingTeacher.getUser().getPassword()))
             registrationService.changePassword(teacher.getUser(), changingTeacher.getUser().getPassword());
 
         return teacherRepository.save(teacher);

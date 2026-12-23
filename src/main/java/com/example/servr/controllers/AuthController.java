@@ -1,6 +1,7 @@
 package com.example.servr.controllers;
 
 import com.example.servr.dto.AuthenticationDTO;
+import com.example.servr.dto.AuthResponseDTO;
 import com.example.servr.dto.RegistrationDTO;
 import com.example.servr.models.Student;
 import com.example.servr.models.User;
@@ -17,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -37,7 +36,7 @@ public class AuthController {
     private StudentService studentService;
 
     @PostMapping("/login")
-    public Map<String, String> performLogin(@RequestBody AuthenticationDTO authenticationDTO) {
+    public AuthResponseDTO performLogin(@RequestBody AuthenticationDTO authenticationDTO) {
         UsernamePasswordAuthenticationToken authenticationToken =
                 new UsernamePasswordAuthenticationToken(authenticationDTO.getUsername(),
                         authenticationDTO.getPassword());
@@ -53,14 +52,13 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public Map<String, String> performRegistration(@RequestBody RegistrationDTO dto) {
+    public AuthResponseDTO performRegistration(@RequestBody RegistrationDTO dto) {
         Student student = studentService.register(dto);
         return authResponse(student.getUser());
     }
 
-    //todo dto
-    private Map<String, String> authResponse(User user) {
+    private AuthResponseDTO authResponse(User user) {
         String token = jwtUtil.generateToken(user.getUsername());
-        return Map.of("jwt-token", token, "role", user.getRole(), "username", user.getUsername());
+        return new AuthResponseDTO(token, user.getRole(), user.getUsername());
     }
 }

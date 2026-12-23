@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+/servr-before-todo-*.zip
+/src/main/resources/application.properties
+/.env

@@ -1,7 +1,9 @@
 package com.example.servr.controllers;
 
+import com.example.servr.dto.StudentDTO;
 import com.example.servr.models.Student;
 import com.example.servr.services.StudentService;
+import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
@@ -16,20 +18,26 @@ public class BaseController {
     @Autowired
     private StudentService studentService;
 
-    //todo studentDto mapstruct
+    @Autowired
+    private ModelMapper mapper;
+
+    private StudentDTO toDto(Student student) {
+        return mapper.map(student, StudentDTO.class);
+    }
+
     @GetMapping(value = "students", produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<Student> getAllStudents(Authentication authentication) {
-        return studentService.findAll(authentication);
+    public List<StudentDTO> getAllStudents(Authentication authentication) {
+        return studentService.findAll(authentication).stream().map(this::toDto).toList();
     }
 
     @PostMapping(value = "students", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Student createStudent(@RequestBody Student newStudent) {
-        return studentService.create(newStudent);
+    public StudentDTO createStudent(@RequestBody StudentDTO newStudent) {
+        return toDto(studentService.create(mapper.map(newStudent, Student.class)));
     }
 
     @PutMapping(value = "students", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Student changeStudent(@RequestBody Student changingStudent, Authentication authentication) {
-        return studentService.update(changingStudent, authentication);
+    public StudentDTO changeStudent(@RequestBody StudentDTO changingStudent, Authentication authentication) {
+        return toDto(studentService.update(mapper.map(changingStudent, Student.class), authentication));
     }
 
     @DeleteMapping(value = "students/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -38,13 +46,13 @@ public class BaseController {
     }
 
     @GetMapping(value = "students/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Student getStudentById(@PathVariable Long id, Authentication authentication) {
-        return studentService.findById(id, authentication);
+    public StudentDTO getStudentById(@PathVariable Long id, Authentication authentication) {
+        return toDto(studentService.findById(id, authentication));
     }
 
     @GetMapping(value = "students/filter", produces = MediaType.APPLICATION_JSON_VALUE)
-    public List<Student> getStudentsByGroup(@RequestParam(value = "group") String group, Authentication authentication) {
-        return studentService.findByGroup(group, authentication);
+    public List<StudentDTO> getStudentsByGroup(@RequestParam(value = "group") String group, Authentication authentication) {
+        return studentService.findByGroup(group, authentication).stream().map(this::toDto).toList();
     }
 
     @GetMapping(value = "groups", produces = MediaType.APPLICATION_JSON_VALUE)
